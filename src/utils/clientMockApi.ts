@@ -378,7 +378,7 @@ export function setupClientApiFallback() {
   
   const originalFetch = window.fetch;
 
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const interceptedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
 
     // Only intercept /api/ routes
@@ -634,4 +634,8 @@ export function setupClientApiFallback() {
 
     return originalFetch(input, init);
   };
+
+  window.fetch = Object.assign(interceptedFetch, {
+    preconnect: originalFetch.preconnect?.bind(originalFetch) ?? (() => {})
+  }) as typeof fetch;
 }
