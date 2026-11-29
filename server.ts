@@ -4,9 +4,22 @@ dotenv.config({ path: ".env.local", override: true });
 
 import express from "express";
 import path from "path";
+import { randomUUID } from "node:crypto";
 import { createServer as createViteServer } from "vite";
 import { db } from "./server/db.js";
 import { isGeminiConfigured } from "./server/gemini.js";
+import {
+  activeJdSchema,
+  createCandidateSchema,
+  searchSchema,
+  updateStatusSchema,
+} from "./server/validation.js";
+
+function sendInternalError(res: express.Response, route: string, error: unknown) {
+  const requestId = `req_${randomUUID()}`;
+  console.error(`[${requestId}] ${route} failed:`, error);
+  res.status(500).json({ error: "Something went wrong. Please try again.", requestId });
+}
 
 async function startServer() {
   const app = express();
@@ -36,14 +49,14 @@ async function startServer() {
   // Set active job description
   app.post("/api/active-jd", async (req, res) => {
     try {
-      const { text } = req.body;
-      if (!text || text.trim() === "") {
-        return res.status(400).json({ error: "Job description text cannot be empty" });
+      const parsed = activeJdSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid job description payload", details: parsed.error.flatten().fieldErrors });
       }
-      const jd = await db.setActiveJD(text);
+      const jd = await db.setActiveJD(parsed.data.text);
       res.json(jd);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/active-jd", error);
     }
   });
 
@@ -51,18 +64,19 @@ async function startServer() {
   app.get("/api/candidates", (req, res) => {
     try {
       res.json(db.getCandidates());
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "GET /api/candidates", error);
     }
   });
 
   // Upload/Create new candidate
   app.post("/api/candidates", (req, res) => {
     try {
-      const { name, email, phone, rawText, fileName, fileSize, location, currentCompany, expectedSalary } = req.body;
-      if (!fileName || !rawText) {
-        return res.status(400).json({ error: "File name and content raw text are required" });
+      const parsed = createCandidateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid candidate payload", details: parsed.error.flatten().fieldErrors });
       }
+      const { name, email, phone, rawText, fileName, fileSize, location, currentCompany, expectedSalary } = parsed.data;
 
       const candidate = db.addCandidate({
         name: name || fileName.replace(/\.[^/.]+$/, "").split(/[_\s-]+/).map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "),
@@ -84,8 +98,8 @@ async function startServer() {
       });
 
       res.status(201).json(candidate);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/candidates", error);
     }
   });
 
@@ -108,18 +122,18 @@ async function startServer() {
   app.post("/api/candidates/:id/status", (req, res) => {
     try {
       const { id } = req.params;
-      const { status } = req.body;
-      if (!status) {
-        return res.status(400).json({ error: "Status value is required" });
+      const parsed = updateStatusSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid status value", details: parsed.error.flatten().fieldErrors });
       }
-      const updated = db.updateCandidateStatus(id, status);
+      const updated = db.updateCandidateStatus(id, parsed.data.status);
       if (updated) {
         res.json({ success: true, candidate: db.getCandidateById(id) });
       } else {
         res.status(404).json({ error: "Candidate not found" });
       }
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/candidates/:id/status", error);
     }
   });
 
@@ -147,14 +161,14 @@ async function startServer() {
   // Natural Language Search candidates
   app.post("/api/search", async (req, res) => {
     try {
-      const { query } = req.body;
-      if (typeof query !== "string") {
+      const parsed = searchSchema.safeParse(req.body);
+      if (!parsed.success) {
         return res.status(400).json({ error: "Search query must be a string" });
       }
-      const matched = await db.searchCandidatesSemantic(query);
+      const matched = await db.searchCandidatesSemantic(parsed.data.query);
       res.json(matched);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/search", error);
     }
   });
 

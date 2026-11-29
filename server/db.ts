@@ -4,7 +4,7 @@ import { Candidate, JobDescription, ScreeningSettings, AppNotification } from ".
 import { parseJobDescription, parseAndMatchResume, isGeminiConfigured, getGeminiClient, getMockParsedJD } from "./gemini.js";
 import { Type } from "@google/genai";
 
-const STORE_FILE = path.join(process.cwd(), "data-store.json");
+const STORE_FILE = process.env.SMARTCV_STORE_FILE || path.join(process.cwd(), "data-store.json");
 
 interface DataStoreSchema {
   activeJD: JobDescription | null;
