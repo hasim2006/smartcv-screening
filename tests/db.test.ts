@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { db } from "../server/db.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, describe, it } from "node:test";
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "smartcv-test-"));
+process.env.SMARTCV_STORE_FILE = path.join(tempDir, "data-store.json");
+
+const { db } = await import("../server/db.js");
+const { createCandidateSchema, updateStatusSchema, activeJdSchema } = await import("../server/validation.js");
+
+after(() => {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
 
 describe("SmartCV Screening Database & Pipeline", () => {
   it("loads seeded candidates and active job description", () => {
@@ -12,7 +24,7 @@ describe("SmartCV Screening Database & Pipeline", () => {
     assert.ok(activeJd === null || typeof activeJd.title === "string");
   });
 
-  it("supports adding, updating status, and removing a candidate", () => {
+  it("supports adding, updating status, and removing a candidate in isolated store", () => {
     const added = db.addCandidate({
       name: "Test Engineer",
       email: "test@example.com",
@@ -42,5 +54,32 @@ describe("SmartCV Screening Database & Pipeline", () => {
     const removed = db.removeCandidate(added.id);
     assert.equal(removed, true);
     assert.equal(db.getCandidateById(added.id), undefined);
+  });
+});
+
+describe("SmartCV API Validation Schemas", () => {
+  it("rejects empty JD, invalid candidate status, and invalid email", () => {
+    assert.equal(activeJdSchema.safeParse({ text: "short" }).success, false);
+    assert.equal(updateStatusSchema.safeParse({ status: "ArbitraryState" }).success, false);
+    assert.equal(
+      createCandidateSchema.safeParse({
+        fileName: "cv.pdf",
+        rawText: "Valid resume text content over 10 chars",
+        email: "not-an-email",
+      }).success,
+      false
+    );
+  });
+
+  it("accepts valid candidate and status payloads", () => {
+    assert.equal(updateStatusSchema.safeParse({ status: "Shortlisted" }).success, true);
+    assert.equal(
+      createCandidateSchema.safeParse({
+        fileName: "cv.pdf",
+        rawText: "Experienced backend engineer with FastAPI and Redis.",
+        email: "dev@example.com",
+      }).success,
+      true
+    );
   });
 });
