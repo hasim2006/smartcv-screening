@@ -3,10 +3,10 @@
 <div align="center">
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-smartcv--screening--ai.netlify.app-00C7B7?style=for-the-badge&logo=netlify&logoColor=white)](https://smartcv-screening-ai.netlify.app)
-[![React](https://img.shields.io/badge/React-19.0.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-19.0.1-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8.2-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-6.2.0-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+[![Vite](https://img.shields.io/badge/Vite-6.2.3-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-4.1.14-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 **SmartCV Screening AI** is an enterprise-grade AI recruiting intelligence suite designed for modern hiring teams. It automates candidate resume screening, evaluates candidates against Job Descriptions using multi-dimensional ATS criteria, visualizes skill profiles through interactive radar graphics, and streamlines the interview pipeline.
@@ -144,17 +144,17 @@ smartcv-screening/
 
 ---
 
-## ️ Technology Stack
+## Technology Stack
 
 | Domain | Technology | Version | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Frontend Core** | [React](https://react.dev/) | `^19.0.0` | Reactive component architecture & hooks |
-| **Language** | [TypeScript](https://www.typescriptlang.org/) | `^5.8.2` | Static typing, interface contracts, safety |
-| **Build Tool** | [Vite](https://vitejs.dev/) | `^6.2.0` | Fast local HMR & optimized production bundling |
-| **Styling** | [Tailwind CSS](https://tailwindcss.com/) | `^3.4.17` | Utility-first styling & responsive breakpoints |
-| **Icons** | [Lucide React](https://lucide.dev/) | `^1.16.0` | Unified, lightweight SVG icon system |
-| **Charts** | [Recharts](https://recharts.org/) | `^2.15.1` | Candidate pipeline and department analytics |
-| **Backend (Optional)**| [Express](https://expressjs.com/) | `^4.21.2` | RESTful API service for candidate operations |
+| **Frontend Core** | [React](https://react.dev/) | `^19.0.1` | Reactive component architecture & hooks |
+| **Language** | [TypeScript](https://www.typescriptlang.org/) | `~5.8.2` | Static typing, interface contracts, safety |
+| **Build Tool** | [Vite](https://vitejs.dev/) | `^6.2.3` | Fast local HMR & optimized production bundling |
+| **Styling** | [Tailwind CSS](https://tailwindcss.com/) | `^4.1.14` | Utility-first styling & responsive breakpoints |
+| **Icons** | [Lucide React](https://lucide.dev/) | `^0.546.0` | Unified, lightweight SVG icon system |
+| **Charts** | [Recharts](https://recharts.org/) | `^3.9.2` | Candidate pipeline and department analytics |
+| **Backend (Optional)**| [Express](https://expressjs.com/) | `^4.21.2` | RESTful API service with Zod validation |
 | **Hosting** | [Netlify](https://www.netlify.com/) | Live | Edge CDN hosting with SPA redirect support |
 
 ---
@@ -162,7 +162,7 @@ smartcv-screening/
 ## Getting Started
 
 ### Prerequisites
-- **Node.js** (v18.x or v20.x recommended)
+- **Node.js** (v20.x or v22.x recommended)
 - **npm** or **pnpm**
 
 ### 1. Clone the Repository
@@ -233,5 +233,5 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 ---
 
 <div align="center">
-Developed with ️ by <a href="https://github.com/hasim2006">Mohammad Hasim</a>
+Developed by <a href="https://github.com/hasim2006">Mohammad Hasim</a>
 </div>

@@ -4,7 +4,7 @@ dotenv.config({ path: ".env.local", override: true });
 
 import express from "express";
 import path from "path";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer as createViteServer } from "vite";
 import { db } from "./server/db.js";
 import { isGeminiConfigured } from "./server/gemini.js";
@@ -12,6 +12,7 @@ import {
   activeJdSchema,
   createCandidateSchema,
   searchSchema,
+  settingsUpdateSchema,
   updateStatusSchema,
 } from "./server/validation.js";
 
@@ -19,6 +20,21 @@ function sendInternalError(res: express.Response, route: string, error: unknown)
   const requestId = `req_${randomUUID()}`;
   console.error(`[${requestId}] ${route} failed:`, error);
   res.status(500).json({ error: "Something went wrong. Please try again.", requestId });
+}
+
+function requireMutatingAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const configuredToken = process.env.API_AUTH_TOKEN?.trim();
+  if (!configuredToken) {
+    return next();
+  }
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+  const a = Buffer.from(token, "utf8");
+  const b = Buffer.from(configuredToken, "utf8");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Unauthorized: valid API_AUTH_TOKEN bearer credential required." });
+  }
+  return next();
 }
 
 async function startServer() {
@@ -41,13 +57,13 @@ async function startServer() {
   app.get("/api/active-jd", (req, res) => {
     try {
       res.json(db.getActiveJD());
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "GET /api/active-jd", error);
     }
   });
 
   // Set active job description
-  app.post("/api/active-jd", async (req, res) => {
+  app.post("/api/active-jd", requireMutatingAuth, async (req, res) => {
     try {
       const parsed = activeJdSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -70,7 +86,7 @@ async function startServer() {
   });
 
   // Upload/Create new candidate
-  app.post("/api/candidates", (req, res) => {
+  app.post("/api/candidates", requireMutatingAuth, (req, res) => {
     try {
       const parsed = createCandidateSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -104,7 +120,7 @@ async function startServer() {
   });
 
   // Delete candidate
-  app.delete("/api/candidates/:id", (req, res) => {
+  app.delete("/api/candidates/:id", requireMutatingAuth, (req, res) => {
     try {
       const { id } = req.params;
       const deleted = db.removeCandidate(id);
@@ -113,13 +129,13 @@ async function startServer() {
       } else {
         res.status(404).json({ error: "Candidate not found" });
       }
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "DELETE /api/candidates/:id", error);
     }
   });
 
   // Update candidate status (e.g. Applied, Screened, Shortlisted, Interview Scheduled, Rejected)
-  app.post("/api/candidates/:id/status", (req, res) => {
+  app.post("/api/candidates/:id/status", requireMutatingAuth, (req, res) => {
     try {
       const { id } = req.params;
       const parsed = updateStatusSchema.safeParse(req.body);
@@ -138,23 +154,23 @@ async function startServer() {
   });
 
   // Run matching screen for single candidate
-  app.post("/api/screen/:id", async (req, res) => {
+  app.post("/api/screen/:id", requireMutatingAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const candidate = await db.screenCandidate(id);
       res.json(candidate);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/screen/:id", error);
     }
   });
 
   // Run screening for all pending candidates
-  app.post("/api/screen-all", async (req, res) => {
+  app.post("/api/screen-all", requireMutatingAuth, async (req, res) => {
     try {
       const results = await db.screenAllPending();
       res.json({ success: true, screenedCount: results.length, candidates: db.getCandidates() });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/screen-all", error);
     }
   });
 
@@ -176,18 +192,26 @@ async function startServer() {
   app.get("/api/settings", (req, res) => {
     try {
       res.json(db.getSettings());
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "GET /api/settings", error);
     }
   });
 
   // Update settings
-  app.post("/api/settings", (req, res) => {
+  app.post("/api/settings", requireMutatingAuth, (req, res) => {
     try {
-      const updated = db.updateSettings(req.body);
+      const parsed = settingsUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid settings payload", details: parsed.error.flatten().fieldErrors });
+      }
+      const { weights, ...rest } = parsed.data;
+      const updated = db.updateSettings({
+        ...rest,
+        ...(weights ? { weights: { ...db.getSettings().weights, ...weights } } : {}),
+      });
       res.json(updated);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/settings", error);
     }
   });
 
@@ -195,28 +219,28 @@ async function startServer() {
   app.get("/api/notifications", (req, res) => {
     try {
       res.json(db.getNotifications());
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "GET /api/notifications", error);
     }
   });
 
   // Mark all read
-  app.post("/api/notifications/read", (req, res) => {
+  app.post("/api/notifications/read", requireMutatingAuth, (req, res) => {
     try {
       db.markAllNotificationsAsRead();
       res.json({ success: true, notifications: db.getNotifications() });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "POST /api/notifications/read", error);
     }
   });
 
   // Clear notifications
-  app.delete("/api/notifications", (req, res) => {
+  app.delete("/api/notifications", requireMutatingAuth, (req, res) => {
     try {
       db.clearNotifications();
       res.json({ success: true, notifications: [] });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "DELETE /api/notifications", error);
     }
   });
 
@@ -261,8 +285,8 @@ async function startServer() {
         topCandidate: topCandName,
         processingStatus
       });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "GET /api/stats", error);
     }
   });
 
@@ -346,8 +370,8 @@ async function startServer() {
         scoreDist,
         totalScreened: completed.length
       });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error) {
+      sendInternalError(res, "GET /api/analytics", error);
     }
   });
 

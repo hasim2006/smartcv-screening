@@ -37,6 +37,7 @@
         "vite": "^6.2.3"
     },
     "description": "Automated AI resume screening & candidate-job matching engine powered by Google Gemini API, NLP semantic scoring, and interactive visual analytics",
+    "license": "MIT",
     "author": "Mohammad Hasim <hasimsaudagar3@gmail.com>",
     "homepage": "https://github.com/hasim2006/smartcv-screening"
 }

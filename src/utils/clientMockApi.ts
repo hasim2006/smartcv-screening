@@ -635,7 +635,15 @@ export function setupClientApiFallback() {
     return originalFetch(input, init);
   };
 
+  const originalWithPreconnect = originalFetch as typeof fetch & {
+    preconnect?: (url: string, options?: { credentials?: RequestCredentials }) => void;
+  };
+  const preconnect =
+    typeof originalWithPreconnect.preconnect === "function"
+      ? originalWithPreconnect.preconnect.bind(originalWithPreconnect)
+      : () => {};
+
   window.fetch = Object.assign(interceptedFetch, {
-    preconnect: originalFetch.preconnect?.bind(originalFetch) ?? (() => {})
+    preconnect,
   }) as typeof fetch;
 }

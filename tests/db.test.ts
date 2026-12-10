@@ -8,7 +8,12 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "smartcv-test-"));
 process.env.SMARTCV_STORE_FILE = path.join(tempDir, "data-store.json");
 
 const { db } = await import("../server/db.js");
-const { createCandidateSchema, updateStatusSchema, activeJdSchema } = await import("../server/validation.js");
+const {
+  createCandidateSchema,
+  updateStatusSchema,
+  activeJdSchema,
+  settingsUpdateSchema,
+} = await import("../server/validation.js");
 
 after(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
@@ -78,6 +83,20 @@ describe("SmartCV API Validation Schemas", () => {
         fileName: "cv.pdf",
         rawText: "Experienced backend engineer with FastAPI and Redis.",
         email: "dev@example.com",
+      }).success,
+      true
+    );
+  });
+
+  it("rejects out-of-range threshold and unknown fields in settingsUpdateSchema", () => {
+    assert.equal(settingsUpdateSchema.safeParse({ shortlistThreshold: 150 }).success, false);
+    assert.equal(settingsUpdateSchema.safeParse({ weights: { skills: -5 } }).success, false);
+    assert.equal(settingsUpdateSchema.safeParse({ unknownProp: "inject" }).success, false);
+    assert.equal(
+      settingsUpdateSchema.safeParse({
+        shortlistThreshold: 75,
+        weights: { skills: 40, experience: 20 },
+        notificationsEnabled: true,
       }).success,
       true
     );
